@@ -51,9 +51,6 @@ rule descriptions are optional. Inbound rules use only `source_ips`, outbound ru
 CIDRs support both IP families. Each attachment target must contain exactly one `server_id` or string
 `label_selector`, for example `{ label_selector = "environment=prod" }`. Labels now default to `{}`.
 
-Manage a firewall's attachments through one ownership mechanism. Avoid simultaneously managing the
-same attachment through this module, `hcloud_firewall_attachment`, and a server's `firewall_ids`.
-
 ## Separate firewall attachment
 
 The optional attachment is additive: existing inline `apply` configurations keep their behavior.
@@ -67,5 +64,3 @@ Remove inline `apply` configuration, supply the same complete target sets, and i
 attachment using the firewall ID into `module.<name>.hcloud_firewall_attachment.current[0]`.
 Review the plan for unintended detachment before applying. Test this migration in a disposable project.
 The firewall resource keeps its existing address; no automatic moved block is needed.
-
-The attachment's SDK `id` field is provider-managed rather than exposed as a creation input.

@@ -40,10 +40,9 @@ when server IDs are computed, or `attach = false` to disable it explicitly.
 See the [attachment example](examples/attachment). The `attachment` output contains the resource
 attributes, or null when disabled.
 
-Keep `apply = {}` when using the separate attachment. Existing inline `apply` callers remain supported;
-the module rejects enabling both ownership mechanisms. Coordinate server-side `firewall_ids` ownership
+A separate attachment takes effect only after the server exists, so it does not protect the first boot.
+Keep `apply = {}` when using the separate attachment. Check who manages the server's `firewall_ids`
 as described in the [provider documentation](https://registry.terraform.io/providers/hetznercloud/hcloud/latest/docs/resources/firewall_attachment).
-Separate attachments are applied after server creation and do not guarantee protection on first boot.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -94,8 +93,9 @@ Separate attachments are applied after server creation and do not guarantee prot
 ## Contributing
 
 See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for local checks and contribution guidelines, and
-[UPGRADING.md](docs/UPGRADING.md) for compatibility and live acceptance checks. The generated
-[schema report](docs/SCHEMA.md) documents provider coverage and intentional omissions.
+[UPGRADING.md](docs/UPGRADING.md) for compatibility and live acceptance checks.
+The [architecture guide](docs/ARCHITECTURE.md) explains resource ownership and omissions.
+The [generated schema report](docs/SCHEMA.md) lists the provider fields.
 
 ## Authors
 
