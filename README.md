@@ -37,8 +37,8 @@ inbound rules you need before attaching it, including restricted administrative 
 The optional `hcloud_firewall_attachment` resource manages all `server_ids` and `label_selectors`
 for this firewall in one place. Non-empty targets enable it automatically; set `attach = true`
 when server IDs are computed, or `attach = false` to disable it explicitly.
-See the [attachment example](examples/attachment). The `attachment` output contains the resource
-attributes, or null when disabled.
+See the [attachment example](examples/attachment). The `attachment` output contains the resource attributes, or null when disabled. An enabled attachment needs at least one target.
+[Import existing targets](docs/UPGRADING.md#taking-over-existing-resources) before switching from inline management.
 
 A separate attachment takes effect only after the server exists, so it does not protect the first boot.
 Keep `apply = {}` when using the separate attachment. Check who manages the server's `firewall_ids`
@@ -92,8 +92,8 @@ as described in the [provider documentation](https://registry.terraform.io/provi
 
 ## Contributing
 
-See [CONTRIBUTING.md](docs/CONTRIBUTING.md) for local checks and contribution guidelines, and
-[UPGRADING.md](docs/UPGRADING.md) for compatibility and live acceptance checks.
+Read the [upgrade guide](docs/UPGRADING.md) before changing versions.
+See the [contribution guide](docs/CONTRIBUTING.md#development-checks) for development checks and live acceptance.
 The [architecture guide](docs/ARCHITECTURE.md) explains resource ownership and omissions.
 The [generated schema report](docs/SCHEMA.md) lists the provider fields.
 

@@ -1,66 +1,58 @@
-# Upgrade guide
+# Upgrading `terraform-hetzner-firewall`
 
-This module requires `hetznercloud/hcloud ~> 1.70` and Terraform >= 1.7.
-The test matrix covers Terraform 1.7.5/1.16.6 and OpenTofu 1.8.8/1.13.1.
-These are module compatibility tests; older engines are not necessarily in the provider's own supported test matrix.
+This module requires Terraform or OpenTofu `>= 1.7` and `hetznercloud/hcloud ~> 1.70`.
 
-## Before upgrading
+## Before you upgrade
 
-Back up the root configuration's state and commit its dependency lock file. Upgrade the module source
-and run `terraform init -upgrade` (or `tofu init -upgrade`). Review the plan before applying it.
-Child module lock files do not constrain the consuming root configuration.
+1. Back up the state of the root configuration that calls the module.
+2. Commit its `.terraform.lock.hcl`. A child module's lock file does not constrain the root.
+3. Change the module version in the root configuration.
+4. Run `terraform init -upgrade` or `tofu init -upgrade`.
+5. Run `terraform plan` or `tofu plan`. Review the plan and the lock file changes before applying anything.
 
-The minimum engine/provider versions and typed object inputs are intentional compatibility changes.
-Release incompatible changes in a new major version. Unknown object properties may be discarded by Terraform's object
-conversion: check property names against the generated input documentation.
+Check property names against the [documented inputs](../README.md#inputs). Terraform can silently discard
+unknown properties when converting a value to an object.
 
-Existing resource names and caller-supplied map keys remain stable. Retain those keys when upgrading.
-Changes to resource identity or other immutable properties can still trigger replacement according
-to the provider; no migration can make those configuration changes intrinsically non-destructive.
+Keep the firewall name and the keys in `rules` and `apply` stable. Check who owns the current attachments.
 
-## Checks
+The upgrade and import steps have not been tested in a live Hetzner project.
 
-CI discovers configurations and test suites from tracked files. Stage new files before checking discovery.
+## From v2.0 to v2.1
 
-Run `terraform init -backend=false`, `terraform validate`, and `terraform test`
-(or the equivalent `tofu` commands). Initialize and validate the examples and
-test helpers separately. Tests mock cloud resources.
-No cloud credentials are needed and no real infrastructure is created.
+Inline `apply` targets keep their behavior. If you switch to the optional separate attachment,
+[import the complete target set](#taking-over-existing-resources) before applying.
 
-Before a production release, exercise creation, a second no-change plan, updates, and teardown in a
-disposable Hetzner project. Mocks do not verify live API behavior, quotas, or capacity.
+## From v1 to v2
 
-## Provider coverage maintenance
+| v1                            | v2                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| Engine `>= 1.0`               | `>= 1.7`                                                                                        |
+| `hetznercloud/hcloud ~> 1.49` | `hetznercloud/hcloud ~> 1.70`                                                                   |
+| Required `labels`             | Optional, defaults to `{}`. Keep existing labels to preserve them.                              |
+| Untyped `rules`               | Use a map of rule objects. Descriptions are optional.                                           |
+| Untyped `apply`               | Use a map of targets. Set either a numeric `server_id` or a string `label_selector` per target. |
 
-Formr generates the [schema report](SCHEMA.md). With the module initialized,
-run `formr schema . -o docs/SCHEMA.md` to regenerate it and
-`formr check . --report docs/SCHEMA.md` to check for drift. Use the same engine
-and provider selections recorded in the report's provenance.
+Convert any lists to maps with named entries. Use `direction = "in"` with only `source_ips`, or
+`direction = "out"` with only `destination_ips`. Supply at least one valid IPv4 or IPv6 CIDR.
+Set a nonempty `port` for `tcp` and `udp`. Omit it for `icmp`, `gre` and `esp`.
+A selector target can look like `{ label_selector = "environment=prod" }`.
 
-The current default policy checks inventory completeness and unresolved
-analysis. Strict interface coverage and exception annotations are not yet
-implemented, so a passing default check does not approve omitted fields.
+Rules and inline targets remain nested in `hcloud_firewall.current`. No state move is needed.
+Check that the plan keeps the same effective rules and targets. Stop if it replaces the firewall,
+detaches servers or drops administrative access.
 
-Regenerate README inputs/outputs with `terraform-docs -c .github/linters/.terraform-docs.yml .`.
-Resource IDs remain provider-managed. Deprecated fields are not reintroduced as new inputs.
+## Taking over existing resources
 
-## Firewall changes
+Rehearse the switch in a disposable project. A nested target has no resource address for a `moved` block.
 
-`rules` and `apply` are maps of typed objects. Ports are required for TCP/UDP and omitted for ICMP/GRE/ESP;
-rule descriptions are optional. Inbound rules use only `source_ips`, outbound rules only `destination_ips`.
-CIDRs support both IP families. Each attachment target must contain exactly one `server_id` or string
-`label_selector`, for example `{ label_selector = "environment=prod" }`. Labels now default to `{}`.
+1. Record the firewall ID and all server IDs and label selectors. Coordinate with anyone managing
+   `firewall_ids` on servers. Only one resource can own the attachment set.
+2. Set `apply = {}` and supply the complete `server_ids` and `label_selectors` sets.
+   Include at least one target. Use `attach = true` if IDs are unknown until apply.
+3. Import the attachment using the firewall ID. Replace `firewall` with the actual module call name.
 
-## Separate firewall attachment
+   ```sh
+   terraform import 'module.firewall.hcloud_firewall_attachment.current[0]' '<firewall_id>'
+   ```
 
-The optional attachment is additive: existing inline `apply` configurations keep their behavior.
-New `server_ids` and `label_selectors` inputs feed a single `hcloud_firewall_attachment.current[0]`.
-Use `attach = true` when IDs are unknown during planning. Explicit false suppresses creation; null
-infers creation from non-empty target sets. An enabled attachment must have at least one target.
-Do not combine this with inline `apply` targets or another resource managing this firewall's attachments.
-
-Moving existing inline targets to the separate resource is an ownership migration, not a resource move.
-Remove inline `apply` configuration, supply the same complete target sets, and import the existing
-attachment using the firewall ID into `module.<name>.hcloud_firewall_attachment.current[0]`.
-Review the plan for unintended detachment before applying. Test this migration in a disposable project.
-The firewall resource keeps its existing address; no automatic moved block is needed.
+4. Review the plan before applying. The firewall keeps its address. Stop if any target would be detached.
